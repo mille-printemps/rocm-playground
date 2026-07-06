@@ -1,2 +1,3 @@
 add_subdirectory(01_vector_add)
 add_subdirectory(02_reduction)
+add_subdirectory(03_mandelbrot)
