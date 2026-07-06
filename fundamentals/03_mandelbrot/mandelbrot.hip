@@ -22,16 +22,16 @@ __global__ void mandelbrot(unsigned char* out, int width, int height, int maxIte
     int i = 0;
 
     while (x * x + y * y <= 4.0f && i < maxIter) {
-        float xtemp = x * x - y * y + x0;
+        float xx = x * x - y * y + x0;
         y = 2 * x * y + y0;
-        x = xtemp;
+        x = xx;
         i++;
     }
 
     out[py * width + px] = static_cast<unsigned char>(i * 256 / maxIter);
 }
 
-int main() {
+Void run() {
     TRY_VAL(buf_out, DeviceBuffer<unsigned char>::alloc(OUT));
 
     dim3 threads(THREADS, THREADS);
@@ -55,7 +55,17 @@ int main() {
         });
     }
     result << "P5\n" << WIDTH << " " << HEIGHT << "\n255\n";
-    result.write(static_cast<char*>(buf_result.data()), OUT);
+    result.write(reinterpret_cast<char*>(buf_result.data()), OUT);
 
+    std::cout << "Mandelbrot image saved to mandelbrot.pgm\n";
+    return {};
+}
+
+int main() {
+    auto result = run();
+    if (!result) {
+        std::cerr << "Error: " << result.error().message << "\n";
+        return 1;
+    }
     return 0;
 }
