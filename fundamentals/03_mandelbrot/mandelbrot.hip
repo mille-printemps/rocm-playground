@@ -12,8 +12,8 @@ constexpr int MAX_ITER = 256;
 constexpr int OUT = WIDTH * HEIGHT;
 
 __global__ void mandelbrot(unsigned char* out, int width, int height, int maxIter) {
-    int px = hipBlockIdx_x * hipBlockDim_x + hipThreadIdx_x;
-    int py = hipBlockIdx_y * hipBlockDim_y + hipThreadIdx_y;
+    int px = blockIdx.x * blockDim.x + threadIdx.x;
+    int py = blockIdx.y * blockDim.y + threadIdx.y;
     if (width <= px || height <= py) return;
 
     float x0 = (px / static_cast<float>(width)) * 3.5f - 2.5f;
@@ -28,7 +28,7 @@ __global__ void mandelbrot(unsigned char* out, int width, int height, int maxIte
         i++;
     }
 
-    out[py * width + px] = static_cast<unsigned char>(i * 256 / maxIter);
+    out[py * width + px] = static_cast<unsigned char>(i * 255 / maxIter);
 }
 
 Void run() {
@@ -54,8 +54,15 @@ Void run() {
             .message = "Failed to open output file"
         });
     }
+
     result << "P5\n" << WIDTH << " " << HEIGHT << "\n255\n";
     result.write(reinterpret_cast<char*>(buf_result.data()), OUT);
+    if (!result) {
+        return compat::unexpected(HipError{
+            .code    = hipErrorUnknown,
+            .message = "Failed to write output file"
+        });
+    }
 
     std::cout << "Mandelbrot image saved to mandelbrot.pgm\n";
     return {};
