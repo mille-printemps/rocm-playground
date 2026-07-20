@@ -27,6 +27,7 @@ if(NOT HIP_PLATFORM_NVIDIA)
     find_package(hip REQUIRED)
     find_package(rocprim QUIET)
     find_package(rocblas QUIET)
+    find_package(hipblas QUIET)
 else()
     message(STATUS "Building for NVIDIA (CUDA backend)")
 endif()
@@ -69,4 +70,4 @@ endfunction()
 
 # Subprojects
 add_subdirectory(fundamentals)
-# add_subdirectory(projects)
+add_subdirectory(projects)
