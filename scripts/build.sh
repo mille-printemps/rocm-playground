@@ -22,6 +22,8 @@ if command -v nvidia-smi &>/dev/null && nvidia-smi &>/dev/null; then
 
 else
     export HIP_PLATFORM=amd
+    export ROCM_PATH="/opt/rocm"
+    export CMAKE_PREFIX_PATH=$ROCM_PATH:$CMAKE_PREFIX_PATH
     echo "==> Targeting AMD ROCm backend"
 
     # Find hipcc dynamically — don't assume /opt/rocm/bin
@@ -55,7 +57,8 @@ cmake -B "$BUILD_DIR" \
     -DCMAKE_CXX_COMPILER="$COMPILER" \
     -DCMAKE_PREFIX_PATH="${ROCM_PATH:-/opt/rocm}" \
     -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-    -DHIP_PLATFORM="${HIP_PLATFORM}"
+    -DHIP_PLATFORM="${HIP_PLATFORM}" \
+    -DAMDDeviceLibs_DIR="${AMDDDeviceLibs_DIR:-/opt/rocm/lib/cmake/AMDDeviceLibs}"
 
 # Copy compile_commands.json to root for clangd/VSCode
 cp "$BUILD_DIR/compile_commands.json" .
