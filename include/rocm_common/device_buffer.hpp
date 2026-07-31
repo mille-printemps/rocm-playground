@@ -1,9 +1,11 @@
 #pragma once
 
 #include <hip/hip_runtime.h>
+
 #include <cstdlib>
 #include <iostream>
 #include <vector>
+
 #include "rocm_common/hip_util.hpp"
 
 // DeviceBuffer
@@ -18,24 +20,23 @@
 //
 template <typename T>
 struct DeviceBuffer {
-    T*     ptr   = nullptr;
+    T* ptr = nullptr;
     size_t count = 0;
 
     // Constructors and move semantics
     DeviceBuffer() = default;
     DeviceBuffer(T* p, size_t n) : ptr(p), count(n) {}
     // Move-only like Rust's owned types
-    DeviceBuffer(DeviceBuffer&& o) noexcept
-        : ptr(o.ptr), count(o.count) {
-        o.ptr   = nullptr;
+    DeviceBuffer(DeviceBuffer&& o) noexcept : ptr(o.ptr), count(o.count) {
+        o.ptr = nullptr;
         o.count = 0;
     }
 
     // Disallow copy
     // GPU memory has a single owner
-    DeviceBuffer(const DeviceBuffer&)            = delete;
+    DeviceBuffer(const DeviceBuffer&) = delete;
     DeviceBuffer& operator=(const DeviceBuffer&) = delete;
-    DeviceBuffer& operator=(DeviceBuffer&&)      = delete;
+    DeviceBuffer& operator=(DeviceBuffer&&) = delete;
 
     // Destructor
     //
@@ -61,19 +62,17 @@ struct DeviceBuffer {
     // Utility methods
 
     // Size in bytes — useful for hipMemcpy calls
-    size_t bytes() const { return count * sizeof(T); }
+    size_t bytes() const {
+        return count * sizeof(T);
+    }
 
     // Copy from host vector to this buffer
     Void upload(const std::vector<T>& host) {
-        return hipCheck(hipMemcpy(ptr, host.data(),
-                                  bytes(),
-                                  hipMemcpyHostToDevice));
+        return hipCheck(hipMemcpy(ptr, host.data(), bytes(), hipMemcpyHostToDevice));
     }
 
     // Copy from this buffer to host vector
     Void download(std::vector<T>& host) const {
-        return hipCheck(hipMemcpy(host.data(), ptr,
-                                  bytes(),
-                                  hipMemcpyDeviceToHost));
+        return hipCheck(hipMemcpy(host.data(), ptr, bytes(), hipMemcpyDeviceToHost));
     }
 };

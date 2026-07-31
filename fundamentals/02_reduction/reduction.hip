@@ -1,18 +1,18 @@
 #include <hip/hip_runtime.h>
-#include <iostream>
-#include <vector>
-#include <numeric>
+
 #include <cmath>
-#include "rocm_common/hip_util.hpp"
+#include <iostream>
+#include <numeric>
+#include <vector>
+
 #include "rocm_common/device_buffer.hpp"
+#include "rocm_common/hip_util.hpp"
 
 // Level 1 kernel: each block reduces its chunk
-__global__ void blockReduce(const float* input,
-                            float*       partialSums,
-                            int          n) {
+__global__ void blockReduce(const float* input, float* partialSums, int n) {
     extern __shared__ float sdata[];
 
-    int tid    = threadIdx.x;
+    int tid = threadIdx.x;
     int global = blockIdx.x * blockDim.x + threadIdx.x;
 
     // Each thread accumulates every element assigned to it before
@@ -27,7 +27,7 @@ __global__ void blockReduce(const float* input,
 
     // Tree reduction in shared memory. Using a ceil-halving step bounded by
     // the active count makes this correct for any blockDim.x, not just powers of two
-    for (unsigned int active = blockDim.x; active > 1; ) {
+    for (unsigned int active = blockDim.x; active > 1;) {
         unsigned int half = (active + 1) / 2;
         if (tid < active - half) {
             sdata[tid] += sdata[tid + half];
@@ -48,9 +48,9 @@ float cpuSum(const std::vector<float>& v) {
 
 // Core logic
 Void run() {
-    const int N       = 1 << 20;
+    const int N = 1 << 20;
     const int THREADS = 256;
-    const int BLOCKS  = (N + THREADS - 1) / THREADS;
+    const int BLOCKS = (N + THREADS - 1) / THREADS;
 
     // Prepare host data
     std::vector<float> h_input(N);
@@ -60,30 +60,22 @@ Void run() {
     std::cout << "CPU sum: " << expected << "\n";
 
     // Allocate GPU buffers
-    TRY_VAL(buf_input,   DeviceBuffer<float>::alloc(N));
+    TRY_VAL(buf_input, DeviceBuffer<float>::alloc(N));
     TRY_VAL(buf_partial, DeviceBuffer<float>::alloc(BLOCKS));
-    TRY_VAL(buf_final,   DeviceBuffer<float>::alloc(1));
+    TRY_VAL(buf_final, DeviceBuffer<float>::alloc(1));
 
     // Upload input data
     TRY_VOID(buf_input.upload(h_input));
 
     // Level 1: each block reduces its chunk
-    hipLaunchKernelGGL(blockReduce,
-                       dim3(BLOCKS),
-                       dim3(THREADS),
-                       THREADS * sizeof(float),
-                       0,
+    hipLaunchKernelGGL(blockReduce, dim3(BLOCKS), dim3(THREADS), THREADS * sizeof(float), 0,
                        buf_input.ptr, buf_partial.ptr, N);
 
     TRY_VOID(hipCheck(hipGetLastError()));
     TRY_VOID(hipCheck(hipDeviceSynchronize()));
 
     // Level 2: reduce the partial sums
-    hipLaunchKernelGGL(blockReduce,
-                       dim3(1),
-                       dim3(THREADS),
-                       THREADS * sizeof(float),
-                       0,
+    hipLaunchKernelGGL(blockReduce, dim3(1), dim3(THREADS), THREADS * sizeof(float), 0,
                        buf_partial.ptr, buf_final.ptr, BLOCKS);
 
     TRY_VOID(hipCheck(hipGetLastError()));
@@ -98,15 +90,13 @@ Void run() {
 
     // Verify
     float diff = std::fabs(gpu_sum - expected);
-    float tol  = expected * 1e-5f;
+    float tol = expected * 1e-5f;
 
     if (diff > tol) {
         return compat::unexpected(HipError{
-            .code    = hipErrorUnknown,
-            .message = "Result mismatch: GPU=" + std::to_string(gpu_sum)
-                     + " CPU="                 + std::to_string(expected)
-                     + " diff="                + std::to_string(diff)
-        });
+            .code = hipErrorUnknown,
+            .message = "Result mismatch: GPU=" + std::to_string(gpu_sum) +
+                       " CPU=" + std::to_string(expected) + " diff=" + std::to_string(diff)});
     }
 
     std::cout << "✓ Reduction correct (diff=" << diff << ")\n";
