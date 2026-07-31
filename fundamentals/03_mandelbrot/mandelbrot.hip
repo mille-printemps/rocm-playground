@@ -1,9 +1,11 @@
 // mandelbrot.hip
 #include <hip/hip_runtime.h>
+
 #include <fstream>
 #include <vector>
-#include "rocm_common/hip_util.hpp"
+
 #include "rocm_common/device_buffer.hpp"
+#include "rocm_common/hip_util.hpp"
 
 constexpr int THREADS = 16;
 constexpr int WIDTH = 1920;
@@ -36,8 +38,7 @@ Void run() {
 
     dim3 threads(THREADS, THREADS);
     dim3 blocks((WIDTH + THREADS - 1) / THREADS, (HEIGHT + THREADS - 1) / THREADS);
-    hipLaunchKernelGGL(mandelbrot, blocks, threads, 0, 0,
-                       buf_out.ptr, WIDTH, HEIGHT, MAX_ITER);
+    hipLaunchKernelGGL(mandelbrot, blocks, threads, 0, 0, buf_out.ptr, WIDTH, HEIGHT, MAX_ITER);
 
     TRY_VOID(hipCheck(hipGetLastError()));
     TRY_VOID(hipCheck(hipDeviceSynchronize()));
@@ -49,19 +50,15 @@ Void run() {
     // write PGM image
     std::ofstream result("mandelbrot.pgm");
     if (!result) {
-        return compat::unexpected(HipError{
-            .code    = hipErrorUnknown,
-            .message = "Failed to open output file"
-        });
+        return compat::unexpected(
+            HipError{.code = hipErrorUnknown, .message = "Failed to open output file"});
     }
 
     result << "P5\n" << WIDTH << " " << HEIGHT << "\n255\n";
     result.write(reinterpret_cast<char*>(buf_result.data()), OUT);
     if (!result) {
-        return compat::unexpected(HipError{
-            .code    = hipErrorUnknown,
-            .message = "Failed to write output file"
-        });
+        return compat::unexpected(
+            HipError{.code = hipErrorUnknown, .message = "Failed to write output file"});
     }
 
     std::cout << "Mandelbrot image saved to mandelbrot.pgm\n";
